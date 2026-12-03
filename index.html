@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101418">
+<title>Field Picker</title>
+<style>
+  :root{
+    --bg:#0e1216; --surface:#151a20; --s1:#1a2027; --s2:#20272f; --s3:#28303a;
+    --outline:#3a4450; --outlinev:#262d36;
+    --on:#e5e9ee; --onv:#bcc4cd; --muted:#8a95a1;
+    --primary:#5fd7bd; --onPrimary:#00382c; --primaryC:#00513f; --onPrimaryC:#7ff5db;
+    --secondaryC:#2e4b43; --onSecondaryC:#cfe9de;
+    --error:#ffb4ab; --success:#7fe0a6; --warn:#f2c14e;
+    --ease:cubic-bezier(.2,0,0,1); --ease-emph:cubic-bezier(.3,0,0,1);
+    --el1:0 1px 2px rgba(0,0,0,.45), 0 1px 3px 1px rgba(0,0,0,.25);
+    --el2:0 1px 2px rgba(0,0,0,.45), 0 2px 6px 2px rgba(0,0,0,.28);
+    --el3:0 4px 8px 3px rgba(0,0,0,.3), 0 1px 3px rgba(0,0,0,.5);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:
+      radial-gradient(1200px 500px at 50% -200px, #16302b 0%, rgba(22,48,43,0) 60%),
+      var(--bg);
+    color:var(--on);font-family:Roboto,"Segoe UI",system-ui,-apple-system,sans-serif;
+    font-size:14px;-webkit-font-smoothing:antialiased;letter-spacing:.1px}
+  .mono{font-family:"Roboto Mono",ui-monospace,"Cascadia Code","Consolas",monospace}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#333d48;border-radius:8px;border:2px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-thumb:hover{background:#404b58;background-clip:content-box}
+
+  /* ---- app bar ---- */
+  .appbar{position:sticky;top:0;z-index:40;background:rgba(21,26,32,.86);
+    backdrop-filter:saturate(1.3) blur(12px);-webkit-backdrop-filter:saturate(1.3) blur(12px);
+    border-bottom:1px solid var(--outlinev)}
+  .appbar-in{max-width:1160px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:14px}
+  .logo{width:42px;height:42px;border-radius:13px;flex:none;display:grid;place-items:center;
+    background:linear-gradient(135deg,var(--primaryC),#0b6a53);color:var(--onPrimaryC);box-shadow:var(--el1)}
+  .logo .i{width:23px;height:23px}
+  .appbar h1{font-size:20px;font-weight:600;margin:0;letter-spacing:.2px}
+  .appbar .sub{font-size:12px;color:var(--muted);margin:1px 0 0}
+  .appbar .sub b{color:var(--success);font-weight:600}
+
+  .content{max-width:1160px;margin:0 auto;padding:24px 24px 72px}
+  .layout{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:22px;align-items:start}
+  .col-main{min-width:0}
+  .col-side{min-width:0;position:sticky;top:86px}
+  .col-main .card,.col-side .card{margin-bottom:20px}
+
+  /* ---- cards ---- */
+  .card{background:var(--s1);border:1px solid var(--outlinev);border-radius:24px;
+    padding:20px 18px;margin:0 0 16px;box-shadow:var(--el1);
+    opacity:0;transform:translateY(10px);animation:rise .5s var(--ease-emph) forwards}
+  .col-main .card:nth-child(1){animation-delay:.02s}.col-main .card:nth-child(2){animation-delay:.1s}.col-side .card{animation-delay:.14s}
+  @keyframes rise{to{opacity:1;transform:none}}
+  @keyframes rip{to{transform:scale(2.4);opacity:0}}
+  .chead{display:flex;align-items:center;gap:11px;margin:0 0 15px}
+  .step{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;
+    background:var(--primaryC);color:var(--onPrimaryC);font-size:13px;font-weight:700}
+  .chead h2{font-size:16px;font-weight:600;margin:0;letter-spacing:.15px}
+  .hint{color:var(--muted);font-size:12.5px;margin:0 0 12px;line-height:1.5}
+  .hint b{color:var(--onv);font-weight:600}
+  .k{font-family:"Roboto Mono",monospace;background:var(--s3);border-radius:5px;padding:1px 6px;color:var(--warn);font-size:12px}
+
+  /* ---- combined input zone (drop + paste) ---- */
+  .inzone{border:1.5px dashed var(--outline);border-radius:18px;background:var(--s2);
+    transition:border-color .2s var(--ease),background .2s var(--ease),box-shadow .2s var(--ease);overflow:hidden}
+  .inzone.hot{border-color:var(--primary);background:#16302b;box-shadow:0 0 0 4px rgba(95,215,189,.12)}
+  .inzone-bar{display:flex;align-items:center;gap:10px;padding:12px 14px 8px;color:var(--muted);font-size:13px}
+  .inzone-bar .i{width:20px;height:20px;color:var(--primary);flex:none}
+  .inzone-bar .t{flex:1;min-width:0}
+  .inzone-bar .t b{color:var(--on);font-weight:600}
+  textarea#paste{display:block;width:100%;min-height:120px;resize:vertical;border:0;outline:0;
+    background:transparent;color:var(--on);font-size:13px;line-height:1.6;padding:4px 14px 14px;
+    border-top:1px solid var(--outlinev)}
+  textarea#paste::placeholder{color:#5c6672}
+
+  /* ---- buttons ---- */
+  .btn{position:relative;overflow:hidden;height:40px;border-radius:20px;padding:0 20px;border:0;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;
+    font-family:inherit;font-size:14px;font-weight:600;letter-spacing:.2px;color:var(--on);
+    background:transparent;transition:box-shadow .2s var(--ease),background .2s var(--ease),transform .08s var(--ease);
+    user-select:none;-webkit-tap-highlight-color:transparent}
+  .btn .i{width:18px;height:18px}
+  .btn:active{transform:scale(.97)}
+  .btn.filled{background:var(--primary);color:var(--onPrimary)}
+  .btn.filled:hover{box-shadow:var(--el1)}
+  .btn.tonal{background:var(--secondaryC);color:var(--onSecondaryC)}
+  .btn.tonal:hover{box-shadow:var(--el1)}
+  .btn.outlined{border:1px solid var(--outline);color:var(--primary)}
+  .btn.outlined:hover{background:rgba(95,215,189,.08)}
+  .btn.text{color:var(--primary);padding:0 14px}
+  .btn.text:hover{background:rgba(95,215,189,.08)}
+  .btn:disabled{opacity:.38;pointer-events:none;box-shadow:none}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  .btnrow .info{color:var(--muted);font-size:12.5px;margin-left:2px}
+  .btnrow .info b{color:var(--success)}
+
+  .ripple{position:absolute;border-radius:50%;background:currentColor;opacity:.22;
+    transform:scale(0);animation:rip .55s var(--ease);pointer-events:none}
+
+  /* ---- Material filled text field ---- */
+  .tf{position:relative;margin-top:4px}
+  .tf input{width:100%;height:56px;background:var(--s3);border:0;border-bottom:2px solid var(--outline);
+    border-radius:10px 10px 0 0;padding:22px 14px 7px;color:var(--on);font-size:15px;font-family:inherit;
+    outline:0;caret-color:var(--primary);transition:border-color .15s var(--ease),background .15s var(--ease)}
+  .tf input.mono{font-family:"Roboto Mono",monospace;font-size:14px}
+  .tf input:hover{background:#2d3640}
+  .tf input:focus{border-bottom-color:var(--primary)}
+  .tf label{position:absolute;left:14px;top:17px;color:var(--muted);font-size:15px;pointer-events:none;
+    transition:all .15s var(--ease);letter-spacing:.2px}
+  .tf input:focus+label,.tf input:not(:placeholder-shown)+label{top:8px;font-size:11.5px;color:var(--primary);letter-spacing:.4px}
+  .tf-help{color:var(--muted);font-size:11.5px;margin:6px 2px 0;line-height:1.5}
+
+  .grid2{display:flex;gap:12px;flex-wrap:wrap}
+  .grid2>div{flex:1;min-width:150px}
+
+  /* ---- field tiles (chips) ---- */
+  .fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px;margin-top:4px}
+  .fbtn{position:relative;overflow:hidden;background:var(--s2);border:1px solid var(--outline);
+    border-radius:14px;padding:11px 13px;text-align:left;cursor:pointer;font-family:inherit;
+    transition:background .18s var(--ease),border-color .18s var(--ease),transform .08s var(--ease);
+    -webkit-tap-highlight-color:transparent}
+  .fbtn:hover{background:#242c35;border-color:#4a5563}
+  .fbtn:active{transform:scale(.97)}
+  .fbtn.on{background:var(--primaryC);border-color:var(--primary)}
+  .fbtn .ix{display:flex;align-items:center;gap:5px;color:var(--primary);font-weight:700;font-size:12.5px}
+  .fbtn.on .ix{color:var(--onPrimaryC)}
+  .fbtn .ix::before{content:"";width:14px;height:14px;display:none}
+  .fbtn.on .ix::before{display:inline-block;background:no-repeat center/14px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237ff5db' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6L9 17l-5-5'/%3E%3C/svg%3E")}
+  .fbtn .val{display:block;color:var(--muted);font-size:12px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fbtn.on .val{color:var(--onSecondaryC)}
+  .fbtn .val i{opacity:.55}
+
+  /* ---- selected sequence chips ---- */
+  .seq{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;min-height:12px}
+  .tag{display:inline-flex;align-items:center;gap:5px;background:var(--s3);border:1px solid var(--outline);
+    border-radius:10px;padding:4px 6px;font-size:12.5px;color:var(--on);cursor:default;
+    transition:box-shadow .15s var(--ease),opacity .15s var(--ease),transform .15s var(--ease)}
+  .tag.dragging{opacity:.45;transform:scale(.97)}
+  .tag.over{box-shadow:0 0 0 2px var(--primary)}
+  .tag .grip{color:var(--muted);cursor:grab;font-size:12px;line-height:1;letter-spacing:-2px;user-select:none}
+  .tag .grip:active{cursor:grabbing}
+  .tag .num{width:20px;height:20px;border-radius:6px;background:var(--primary);color:var(--onPrimary);
+    display:grid;place-items:center;font-weight:700;font-size:11px;flex:none}
+  .tag .sv{color:var(--onv);max-width:116px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tag .mv{width:20px;height:20px;border:0;background:transparent;color:var(--muted);border-radius:6px;
+    cursor:pointer;font-size:16px;line-height:1;display:grid;place-items:center;padding:0;font-family:inherit;
+    transition:.15s var(--ease)}
+  .tag .mv:hover{background:rgba(95,215,189,.16);color:var(--primary)}
+  .tag .mv:disabled{opacity:.28;pointer-events:none}
+  .tag .x{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;color:var(--muted);
+    cursor:pointer;font-weight:700;transition:.15s var(--ease)}
+  .tag .x:hover{background:rgba(255,180,171,.15);color:var(--error)}
+  .empty{color:var(--muted);font-size:12.5px}
+
+  /* ---- switches ---- */
+  .switches{margin-top:14px;border-top:1px solid var(--outlinev);padding-top:6px}
+  .switch{display:flex;align-items:center;gap:14px;cursor:pointer;padding:10px 2px;user-select:none}
+  .switch input{position:absolute;opacity:0;width:0;height:0}
+  .track{position:relative;width:50px;height:30px;border-radius:15px;background:var(--s3);
+    border:2px solid var(--outline);flex:none;transition:.22s var(--ease)}
+  .track::after{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);
+    width:14px;height:14px;border-radius:50%;background:var(--muted);transition:.22s var(--ease-emph)}
+  .switch input:checked~.track{background:var(--primary);border-color:var(--primary)}
+  .switch input:checked~.track::after{left:24px;width:20px;height:20px;background:var(--onPrimary)}
+  .switch input:focus-visible~.track{box-shadow:0 0 0 4px rgba(95,215,189,.2)}
+  .switch .lbl{font-size:14px;color:var(--on)}
+  .switch .lbl small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px}
+
+  /* ---- stats ---- */
+  .stats{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 14px}
+  .stat{background:var(--s2);border:1px solid var(--outlinev);border-radius:14px;padding:9px 13px;min-width:88px;flex:1}
+  .stat .n{font-size:19px;font-weight:700;font-family:"Roboto Mono",monospace;line-height:1.1}
+  .stat .k2{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-top:3px}
+  .n.cy{color:var(--primary)}.n.gr{color:var(--success)}.n.ye{color:var(--warn)}
+
+  pre.out{background:#0a0d11;border:1px solid var(--outlinev);border-radius:14px;padding:14px;margin:0;
+    overflow:auto;max-height:290px;font-size:12.5px;line-height:1.55;white-space:pre;
+    color:#bfe6da;font-family:"Roboto Mono",monospace}
+  .warn{color:var(--warn);font-size:12.5px;margin-top:10px;line-height:1.5}
+  .warn b{color:var(--on)}
+  .savebar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+  .savebar .tf{flex:1;min-width:180px;margin:0}
+  .buildinfo{color:var(--muted);font-size:12.5px;margin-top:10px}
+  .buildinfo b{color:var(--success)}
+
+  /* ---- FAB ---- */
+  .fab{position:fixed;right:22px;bottom:22px;z-index:45;height:58px;border-radius:19px;padding:0 22px;border:0;
+    background:var(--primary);color:var(--onPrimary);display:inline-flex;align-items:center;gap:11px;
+    font-family:inherit;font-size:15px;font-weight:700;letter-spacing:.2px;cursor:pointer;box-shadow:var(--el3);
+    overflow:hidden;transition:transform .2s var(--ease),box-shadow .2s var(--ease),opacity .2s var(--ease)}
+  .fab .i{width:22px;height:22px}
+  .fab:hover{transform:translateY(-2px);box-shadow:0 8px 12px 4px rgba(0,0,0,.34),0 3px 5px rgba(0,0,0,.5)}
+  .fab:active{transform:translateY(0) scale(.97)}
+  .fab:disabled{opacity:.42;box-shadow:none;cursor:not-allowed;transform:none}
+
+  /* ---- snackbar ---- */
+  .snackbar{position:fixed;left:50%;bottom:28px;z-index:60;transform:translate(-50%,16px);
+    background:#e9edf1;color:#1a1f25;padding:14px 18px;border-radius:12px;font-size:13.5px;font-weight:500;
+    box-shadow:var(--el3);opacity:0;pointer-events:none;max-width:88%;
+    transition:opacity .22s var(--ease),transform .22s var(--ease-emph)}
+  .snackbar.show{opacity:1;transform:translate(-50%,0)}
+
+  .hide{display:none!important}
+  .i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}.col-side{position:static}}
+  @media(max-width:480px){.content{padding:14px 12px 48px}.card{padding:18px 15px;border-radius:22px}}
+</style>
+</head>
+<body>
+  <header class="appbar">
+    <div class="appbar-in">
+      <div class="logo"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="4" height="14" rx="1.2"/><rect x="10" y="5" width="4" height="14" rx="1.2"/><rect x="16" y="5" width="4" height="14" rx="1.2"/></svg></div>
+      <div>
+        <h1>Field Picker</h1>
+        <p class="sub"><b>Private</b> · all processing in your browser · 100k+ lines</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="content">
+   <div class="layout">
+    <div class="col-main">
+    <!-- STEP 1 -->
+    <section class="card">
+      <div class="chead"><span class="step">1</span><h2>Load data</h2></div>
+      <div class="inzone" id="drop">
+        <div class="inzone-bar">
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4l4 4"/><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+          <span class="t"><b>Drop a .txt file</b> here, or paste / type lines below</span>
+          <button class="btn text" id="choose" type="button">Choose file</button>
+        </div>
+        <textarea id="paste" class="mono" placeholder="Paste or type your lines here…"></textarea>
+        <input type="file" id="file" accept=".txt,.csv,.log,text/*" class="hide">
+      </div>
+      <div class="btnrow">
+        <button class="btn tonal" id="pasteBtn" type="button"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="14" rx="2.2"/><path d="M9 6V5a1 1 0 011-1h4a1 1 0 011 1v1"/></svg>Paste</button>
+        <button class="btn text" id="clearBtn" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>Clear</button>
+        <span class="info" id="loadInfo">No data loaded.</span>
+      </div>
+      <div style="margin-top:14px;max-width:240px">
+        <div class="tf">
+          <input type="text" id="inDelim" class="mono" value=":" placeholder=" " spellcheck="false">
+          <label for="inDelim">Input separator</label>
+        </div>
+        <div class="tf-help">Field delimiter. Use <span class="k">\t</span> for Tab. Default <span class="k">:</span></div>
+      </div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="card">
+      <div class="chead"><span class="step">2</span><h2>Pick fields</h2></div>
+      <p class="hint">Tap a field to add it, tap again to remove it — <b>order matters</b>. Or type positions below, <b>1-based</b>, e.g. <span class="k">1:2:4:6:8</span> (ranges like <span class="k">1-3</span> work).</p>
+      <div class="fields" id="fieldMap"></div>
+      <div style="margin-top:16px">
+        <div class="tf">
+          <input type="text" id="sel" class="mono" value="" placeholder=" " spellcheck="false">
+          <label for="sel">Selected positions (output order)</label>
+        </div>
+        <div class="tf-help">e.g. <span class="k">1:2:4:6:8</span></div>
+        <div class="seq" id="seq"></div>
+      </div>
+      <div class="grid2" style="margin-top:16px">
+        <div>
+          <div class="tf">
+            <input type="text" id="outDelim" class="mono" value=":" placeholder=" " spellcheck="false">
+            <label for="outDelim">Output separator</label>
+          </div>
+          <div class="tf-help"><span class="k">\t</span> Tab · <span class="k">\n</span> newline (one field per line)</div>
+        </div>
+      </div>
+      <div class="switches">
+        <label class="switch"><input type="checkbox" id="optTrim" checked><span class="track"></span><span class="lbl">Trim spaces around each field</span></label>
+        <label class="switch"><input type="checkbox" id="optSkip"><span class="track"></span><span class="lbl">Skip lines missing a picked field<small>Otherwise the missing spot is left blank</small></span></label>
+        <label class="switch"><input type="checkbox" id="optDedup"><span class="track"></span><span class="lbl">Remove duplicate output lines</span></label>
+      </div>
+    </section>
+    </div><!-- /col-main -->
+
+    <aside class="col-side">
+    <!-- STEP 3 -->
+    <section class="card">
+      <div class="chead"><span class="step">3</span><h2>Preview &amp; save</h2></div>
+      <div class="stats" id="stats"></div>
+      <pre class="out" id="preview">Load data and pick fields to see a preview…</pre>
+      <div id="warnBox"></div>
+      <div class="savebar">
+        <div class="tf">
+          <input type="text" id="fname" class="mono" value="extracted.txt" placeholder=" " spellcheck="false">
+          <label for="fname">File name</label>
+        </div>
+        <button class="btn filled" id="save" type="button" disabled><svg class="i" viewBox="0 0 24 24"><path d="M12 4v10m0 0l4-4m-4 4l-4-4M5 20h14"/></svg>Download</button>
+        <button class="btn outlined" id="copy" type="button" disabled><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></svg>Copy</button>
+      </div>
+      <p class="buildinfo" id="buildInfo"></p>
+    </section>
+    </aside><!-- /col-side -->
+   </div><!-- /layout -->
+  </main>
+
+  <div class="snackbar" id="snackbar" role="status"></div>
+
+<script>
+"use strict";
+(function(){
+  var lines = [], sampleParts = [], maxFields = 0, varying = false;
+  var $ = function(id){ return document.getElementById(id); };
+
+  function decodeDelim(s){ return s===""?"":s.replace(/\\t/g,"\t").replace(/\\n/g,"\n").replace(/\\r/g,"\r"); }
+  function inSep(){ var d = decodeDelim($("inDelim").value); return d===""?":":d; }
+  function outSep(){ return decodeDelim($("outDelim").value); }
+
+  function parseSelection(str){
+    var out=[]; if(!str) return out;
+    var toks = str.split(/[^0-9\-]+/).filter(Boolean);
+    for(var i=0;i<toks.length;i++){
+      var t=toks[i], m=t.match(/^(\d+)-(\d+)$/);
+      if(m){ var a=+m[1],b=+m[2];
+        if(a<=b){ for(var k=a;k<=b;k++) out.push(k); } else { for(var j=a;j>=b;j--) out.push(j); } }
+      else if(/^\d+$/.test(t)){ out.push(+t); }
+    }
+    return out;
+  }
+  function trunc(s,n){ s=String(s); return s.length>n?s.slice(0,n-1)+"…":s; }
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
+
+  // ---- snackbar ----
+  var snackT;
+  function snack(msg){
+    var s=$("snackbar"); s.textContent=msg; s.classList.add("show");
+    clearTimeout(snackT); snackT=setTimeout(function(){ s.classList.remove("show"); },2600);
+  }
+
+  // ---- load ----
+  function setData(text,quiet){
+    lines = text.split(/\r\n|\r|\n/);
+    if(lines.length && lines[lines.length-1]==="") lines.pop();
+    scanSample(); buildFieldMap();
+    var nonBlank=0; for(var i=0;i<lines.length;i++){ if(lines[i].trim()!=="") nonBlank++; }
+    $("loadInfo").innerHTML = "<b>"+nonBlank.toLocaleString()+"</b> line(s) · <b style='color:var(--primary)'>"+
+      maxFields+"</b> field(s)"+(varying?" · <span style='color:var(--warn)'>count varies</span>":"");
+    refresh();
+    if(!quiet) snack("Loaded "+nonBlank.toLocaleString()+" line(s)");
+  }
+  function scanSample(){
+    sampleParts=[]; maxFields=0; varying=false;
+    var sep=inSep(), first=-1, n=0;
+    for(var i=0;i<lines.length && n<3000;i++){
+      if(lines[i].trim()==="") continue;
+      var p=lines[i].split(sep);
+      if(sampleParts.length===0) sampleParts=p;
+      if(p.length>maxFields) maxFields=p.length;
+      if(first===-1) first=p.length; else if(p.length!==first) varying=true;
+      n++;
+    }
+  }
+  function buildFieldMap(){
+    var map=$("fieldMap"); map.innerHTML="";
+    if(maxFields===0){ map.innerHTML="<span class='empty'>Load data to see its fields.</span>"; return; }
+    var picked=parseSelection($("sel").value);
+    for(var i=1;i<=maxFields;i++){
+      var b=document.createElement("button");
+      b.type="button"; b.className="fbtn"+(picked.indexOf(i)>=0?" on":""); b.setAttribute("data-ix",i);
+      var sample=(i-1<sampleParts.length)?sampleParts[i-1]:"";
+      b.innerHTML="<span class='ix'>#"+i+"</span><span class='val mono'>"+
+        (sample===""?"<i>(empty)</i>":escapeHtml(trunc(sample,20)))+"</span>";
+      b.addEventListener("click",function(){
+        var ix=+this.getAttribute("data-ix"), arr=parseSelection($("sel").value);
+        if(arr.indexOf(ix)>=0) arr=arr.filter(function(v){return v!==ix;}); else arr.push(ix);
+        $("sel").value=arr.join(":"); refresh();
+      });
+      map.appendChild(b);
+    }
+  }
+  var dragFrom=null;
+  function moveSel(from,to){
+    var arr=parseSelection($("sel").value);
+    if(from<0||from>=arr.length||to<0||to>=arr.length||from===to) return;
+    var v=arr.splice(from,1)[0]; arr.splice(to,0,v);
+    $("sel").value=arr.join(":"); refresh();
+  }
+  function renderSeq(){
+    var seq=$("seq"); seq.innerHTML="";
+    var sel=parseSelection($("sel").value);
+    if(sel.length===0){ seq.innerHTML="<span class='empty'>No fields selected yet.</span>"; return; }
+    var last=sel.length-1;
+    for(var idx=0;idx<sel.length;idx++){ (function(pos){
+      var i=sel[pos], sample=(i-1<sampleParts.length)?sampleParts[i-1]:"";
+      var t=document.createElement("span"); t.className="tag"; t.draggable=true; t.setAttribute("data-pos",pos);
+      t.innerHTML="<span class='grip' title='Drag to reorder'>⠿</span>"+
+        "<span class='num'>"+i+"</span>"+
+        (sample===""?"":"<span class='sv mono'>"+escapeHtml(trunc(sample,14))+"</span>")+
+        "<button type='button' class='mv' data-d='-1' draggable='false' title='Move left'"+(pos===0?" disabled":"")+">‹</button>"+
+        "<button type='button' class='mv' data-d='1' draggable='false' title='Move right'"+(pos===last?" disabled":"")+">›</button>"+
+        "<span class='x' draggable='false' title='Remove'>×</span>";
+      t.querySelector(".x").addEventListener("click",function(ev){ ev.stopPropagation();
+        var arr=parseSelection($("sel").value); arr.splice(pos,1); $("sel").value=arr.join(":"); refresh(); });
+      var mvs=t.querySelectorAll(".mv");
+      for(var m=0;m<mvs.length;m++){ mvs[m].addEventListener("click",function(ev){ ev.stopPropagation();
+        moveSel(pos,pos+(+this.getAttribute("data-d"))); }); }
+      t.addEventListener("dragstart",function(ev){ dragFrom=pos; t.classList.add("dragging");
+        try{ ev.dataTransfer.effectAllowed="move"; ev.dataTransfer.setData("text/plain",String(pos)); }catch(_){ } });
+      t.addEventListener("dragend",function(){ dragFrom=null;
+        var ds=seq.querySelectorAll(".dragging,.over"); for(var q=0;q<ds.length;q++){ ds[q].classList.remove("dragging"); ds[q].classList.remove("over"); } });
+      t.addEventListener("dragover",function(ev){ ev.preventDefault(); if(dragFrom!=null&&dragFrom!==pos) t.classList.add("over"); });
+      t.addEventListener("dragleave",function(){ t.classList.remove("over"); });
+      t.addEventListener("drop",function(ev){ ev.preventDefault(); t.classList.remove("over"); if(dragFrom!=null) moveSel(dragFrom,pos); });
+      seq.appendChild(t);
+    })(idx); }
+  }
+
+  // ---- core ----
+  function pickParts(line,sel,sep,trim){
+    var parts=line.split(sep), vals=new Array(sel.length), missing=false;
+    for(var i=0;i<sel.length;i++){
+      var v=parts[sel[i]-1];
+      if(v===undefined){ v=""; missing=true; } else if(trim){ v=v.trim(); }
+      vals[i]=v;
+    }
+    return {vals:vals,missing:missing};
+  }
+  function build(previewMax){
+    var sel=parseSelection($("sel").value), sep=inSep(), osep=outSep();
+    var trim=$("optTrim").checked, skip=$("optSkip").checked, dedup=$("optDedup").checked;
+    var out=[], seen=dedup?Object.create(null):null;
+    var input=0,kept=0,blank=0,short=0,dup=0, limited=(typeof previewMax==="number");
+    for(var i=0;i<lines.length;i++){
+      var ln=lines[i];
+      if(ln.trim()===""){ blank++; continue; }
+      input++;
+      if(sel.length===0) continue;
+      var r=pickParts(ln,sel,sep,trim);
+      if(r.missing&&skip){ short++; continue; }
+      if(r.missing) short++;
+      var joined=r.vals.join(osep);
+      if(dedup){ if(seen[joined]){ dup++; continue; } seen[joined]=1; }
+      out.push(joined); kept++;
+      if(limited&&out.length>=previewMax) break;
+    }
+    return {out:out,input:input,kept:kept,blank:blank,short:short,dup:dup,sel:sel,limited:limited};
+  }
+
+  function refresh(){
+    renderSeq();
+    var picked=parseSelection($("sel").value), btns=$("fieldMap").querySelectorAll(".fbtn");
+    for(var i=0;i<btns.length;i++){
+      var ix=+btns[i].getAttribute("data-ix");
+      btns[i].className="fbtn"+(picked.indexOf(ix)>=0?" on":"");
+    }
+    var hasData=lines.length>0, sel=parseSelection($("sel").value), pv=$("preview");
+    if(!hasData) pv.textContent="Load data and pick fields to see a preview…";
+    else if(sel.length===0) pv.textContent="Pick at least one field position (step 2)…";
+    else { var r=build(50); pv.textContent=r.out.length?r.out.join("\n"):"(no output — every line was skipped)"; }
+    var ok=hasData&&sel.length>0;
+    $("save").disabled=!ok; $("copy").disabled=!ok;
+    renderStats(null);
+  }
+  function renderStats(full){
+    var inInfo=0; for(var i=0;i<lines.length;i++){ if(lines[i].trim()!=="") inInfo++; }
+    var cells=[{k:"Input lines",n:inInfo.toLocaleString(),c:"cy"},{k:"Fields",n:String(maxFields),c:""},
+               {k:"Picked",n:String(parseSelection($("sel").value).length),c:""}];
+    if(full){
+      cells.push({k:"Output lines",n:full.kept.toLocaleString(),c:"gr"});
+      if(full.short) cells.push({k:$("optSkip").checked?"Skipped":"Gaps filled",n:full.short.toLocaleString(),c:"ye"});
+      if(full.dup) cells.push({k:"Dupes cut",n:full.dup.toLocaleString(),c:"ye"});
+    }
+    var h=""; for(var j=0;j<cells.length;j++){
+      h+="<div class='stat'><div class='n "+cells[j].c+"'>"+cells[j].n+"</div><div class='k2'>"+cells[j].k+"</div></div>";
+    }
+    $("stats").innerHTML=h;
+  }
+
+  function blobSave(text,name){
+    var blob=new Blob([text],{type:"text/plain;charset=utf-8"}), url=URL.createObjectURL(blob), a=document.createElement("a");
+    a.href=url; a.download=name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); },4000);
+  }
+  function doSave(){
+    var t0=performance.now(), r=build();
+    if(r.out.length===0){ $("buildInfo").textContent="Nothing to save — all lines were skipped."; snack("Nothing to save"); return; }
+    var text=r.out.join("\n")+"\n";
+    var name=$("fname").value.trim()||"extracted.txt";
+    if(!/\.[a-z0-9]+$/i.test(name)) name+=".txt";
+    var ms=Math.round(performance.now()-t0);
+    function done(){ renderStats(r);
+      $("buildInfo").innerHTML="Saved <b>"+name+"</b> — "+r.kept.toLocaleString()+" line(s), "+
+        (text.length/1048576).toFixed(2)+" MB, "+ms+" ms.";
+      showWarn(r); snack("Saved "+name+" · "+r.kept.toLocaleString()+" line(s)"); }
+    // Hosted artifact: use the platform downloads capability; offline file: blob download.
+    if(window.claude && claude.use){
+      claude.use("downloads").then(function(d){
+        if(!d){ blobSave(text,name); done(); return; }
+        d.save({filename:name,data:text}).then(done,function(err){
+          if(err && err.code==="declined"){ snack("Download canceled"); return; }
+          blobSave(text,name); done();
+        });
+      },function(){ blobSave(text,name); done(); });
+    } else { blobSave(text,name); done(); }
+  }
+  function doCopy(){
+    var r=build(), text=r.out.join("\n");
+    navigator.clipboard.writeText(text).then(function(){
+      $("buildInfo").innerHTML="Copied <b>"+r.kept.toLocaleString()+"</b> line(s).";
+      renderStats(r); showWarn(r); snack("Copied "+r.kept.toLocaleString()+" line(s)");
+    },function(){ $("buildInfo").textContent="Clipboard blocked — use Download instead."; snack("Clipboard blocked"); });
+  }
+  function showWarn(r){
+    var w=$("warnBox"); w.innerHTML="";
+    if(!$("optSkip").checked && r.short){
+      w.innerHTML="<div class='warn'>⚠ "+r.short.toLocaleString()+" line(s) didn't have every picked field — those spots were left blank. Turn on <b>Skip lines missing a picked field</b> to drop them.</div>";
+    }
+  }
+
+  // ---- wire up ----
+  $("choose").addEventListener("click",function(e){ e.stopPropagation(); $("file").click(); });
+  $("file").addEventListener("change",function(e){
+    var f=e.target.files[0]; if(!f) return; var fr=new FileReader();
+    $("loadInfo").textContent="Reading "+f.name+" …";
+    fr.onload=function(){ setData(String(fr.result)); };
+    fr.onerror=function(){ $("loadInfo").textContent="Could not read that file."; snack("Could not read file"); };
+    fr.readAsText(f);
+  });
+  ["dragenter","dragover"].forEach(function(ev){ $("drop").addEventListener(ev,function(e){ e.preventDefault(); $("drop").classList.add("hot"); }); });
+  ["dragleave","drop"].forEach(function(ev){ $("drop").addEventListener(ev,function(e){ e.preventDefault(); $("drop").classList.remove("hot"); }); });
+  $("drop").addEventListener("drop",function(e){
+    var f=e.dataTransfer.files[0]; if(!f) return; var fr=new FileReader();
+    $("loadInfo").textContent="Reading "+f.name+" …";
+    fr.onload=function(){ setData(String(fr.result)); }; fr.readAsText(f);
+  });
+  var pasteT;
+  $("paste").addEventListener("input",function(){
+    clearTimeout(pasteT);
+    pasteT=setTimeout(function(){ var v=$("paste").value; if(v.trim()!=="") setData(v,true); },250);
+  });
+  $("pasteBtn").addEventListener("click",function(){
+    if(!navigator.clipboard||!navigator.clipboard.readText){
+      $("loadInfo").textContent="Click the box and press Ctrl+V — it loads automatically."; $("paste").focus(); return; }
+    navigator.clipboard.readText().then(function(t){
+      if(!t||t.trim()===""){ $("loadInfo").textContent="Clipboard is empty."; snack("Clipboard is empty"); return; }
+      $("paste").value=t; setData(t);
+    },function(){ $("loadInfo").textContent="Clipboard blocked — press Ctrl+V in the box; it loads automatically."; $("paste").focus(); });
+  });
+  $("clearBtn").addEventListener("click",function(){
+    $("paste").value=""; lines=[]; sampleParts=[]; maxFields=0; varying=false; $("file").value="";
+    buildFieldMap(); $("loadInfo").textContent="No data loaded."; $("buildInfo").textContent=""; $("warnBox").innerHTML="";
+    refresh(); snack("Cleared");
+  });
+
+  $("sel").addEventListener("input",refresh);
+  $("inDelim").addEventListener("input",function(){ if(lines.length){ scanSample(); buildFieldMap(); } refresh(); });
+  $("outDelim").addEventListener("input",refresh);
+  $("optTrim").addEventListener("change",refresh);
+  $("optSkip").addEventListener("change",refresh);
+  $("optDedup").addEventListener("change",refresh);
+  $("save").addEventListener("click",doSave);
+  $("copy").addEventListener("click",doCopy);
+
+  // ---- ripple (delegated) ----
+  document.addEventListener("pointerdown",function(e){
+    var el=e.target.closest?e.target.closest(".btn,.fab,.fbtn"):null;
+    if(!el||el.disabled) return;
+    var r=el.getBoundingClientRect(), s=document.createElement("span");
+    var size=Math.max(r.width,r.height); s.className="ripple";
+    s.style.width=s.style.height=size+"px";
+    s.style.left=(e.clientX-r.left-size/2)+"px"; s.style.top=(e.clientY-r.top-size/2)+"px";
+    el.appendChild(s); setTimeout(function(){ s.remove(); },560);
+  });
+
+  // init
+  buildFieldMap(); renderSeq(); renderStats(null);
+})();
+</script>
+</body>
+</html>
